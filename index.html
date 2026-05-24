@@ -1,0 +1,1678 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>ura. — Xのデジタル電波で読む、今日のあなた</title>
+  <meta name="description" content="あなたのXが、今日の運を知っている。100円で、60秒で。">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Noto+Sans+JP:wght@300;400;500;700&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+  <style>
+    /* =========================================
+       RESET & ROOT TOKENS
+    ========================================= */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --black:   #07070F;
+      --deep:    #0E0E1C;
+      --surface: #13131E;
+      --card:    rgba(255,255,255,0.035);
+      --border:  rgba(255,255,255,0.07);
+      --purple:  #7C2FFF;
+      --purpleL: #A265FF;
+      --teal:    #00FFD1;
+      --tealD:   rgba(0,255,209,0.12);
+      --gold:    #FFD700;
+      --white:   #FFFFFF;
+      --gray:    rgba(255,255,255,0.48);
+      --grayD:   rgba(255,255,255,0.18);
+      --mono:    'Space Mono', monospace;
+      --disp:    'Syne', sans-serif;
+      --body:    'Noto Sans JP', sans-serif;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--black);
+      color: var(--white);
+      font-family: var(--body);
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* =========================================
+       APP SHELL
+    ========================================= */
+    #app {
+      width: 100%;
+      max-width: 430px;
+      height: 100dvh;
+      height: 100vh;
+      margin: 0 auto;
+      position: relative;
+      overflow: hidden;
+      background: var(--black);
+    }
+
+    /* Grid overlay */
+    .grid-bg {
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(124,47,255,0.055) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(124,47,255,0.055) 1px, transparent 1px);
+      background-size: 36px 36px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Subtle scanlines */
+    .scanlines {
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg, transparent, transparent 3px,
+        rgba(0,0,0,0.025) 3px, rgba(0,0,0,0.025) 4px
+      );
+      pointer-events: none;
+      z-index: 999;
+    }
+
+    /* =========================================
+       SCREEN SYSTEM
+    ========================================= */
+    .screen {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.35s cubic-bezier(.4,0,.2,1),
+                  transform 0.35s cubic-bezier(.4,0,.2,1);
+      transform: translateX(40px);
+      z-index: 1;
+    }
+    .screen.active {
+      opacity: 1;
+      pointer-events: all;
+      transform: translateX(0);
+    }
+    .screen.exit-left {
+      opacity: 0;
+      transform: translateX(-40px);
+      pointer-events: none;
+    }
+
+    /* =========================================
+       SCREEN 0 — SPLASH
+    ========================================= */
+    #splash {
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      cursor: pointer;
+    }
+
+    .splash-orb {
+      width: 180px;
+      height: 180px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 40% 40%,
+        rgba(124,47,255,0.5) 0%,
+        rgba(0,255,209,0.15) 50%,
+        transparent 70%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      animation: orb-breathe 3s ease-in-out infinite;
+      margin-bottom: 8px;
+    }
+    @keyframes orb-breathe {
+      0%, 100% { transform: scale(1); filter: brightness(1); }
+      50%       { transform: scale(1.06); filter: brightness(1.15); }
+    }
+
+    .splash-logo {
+      font-family: var(--disp);
+      font-size: 72px;
+      font-weight: 800;
+      letter-spacing: -4px;
+      line-height: 1;
+      background: linear-gradient(135deg, #fff 0%, var(--teal) 55%, var(--purple) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .splash-sub {
+      font-size: 13px;
+      font-weight: 300;
+      color: var(--gray);
+      letter-spacing: 0.08em;
+      text-align: center;
+    }
+
+    .splash-blink {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--teal);
+      animation: blink 1.2s step-end infinite;
+      box-shadow: 0 0 8px var(--teal);
+    }
+    @keyframes blink { 50% { opacity: 0; } }
+
+    .splash-skip {
+      position: absolute;
+      bottom: 40px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--grayD);
+      letter-spacing: 0.1em;
+      animation: fade-in-up 1s 1.5s both;
+    }
+    @keyframes fade-in-up {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* =========================================
+       SHARED UI COMPONENTS
+    ========================================= */
+    .screen-scroll {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .screen-scroll::-webkit-scrollbar { display: none; }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 56px 24px 0;
+      margin-bottom: 32px;
+      flex-shrink: 0;
+    }
+
+    .back-btn {
+      width: 38px; height: 38px;
+      border-radius: 11px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      font-size: 16px;
+      flex-shrink: 0;
+      transition: background 0.15s;
+      user-select: none;
+    }
+    .back-btn:active { background: rgba(255,255,255,0.08); }
+
+    .top-label {
+      font-size: 13px;
+      color: var(--gray);
+      font-weight: 300;
+    }
+
+    .pad { padding: 0 24px; }
+    .pad-b { padding-bottom: 40px; }
+
+    /* Pills / Badges */
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: 100px;
+      padding: 5px 13px;
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+    .pill-teal {
+      background: var(--tealD);
+      border: 1px solid rgba(0,255,209,0.28);
+      color: var(--teal);
+    }
+    .pill-purple {
+      background: rgba(124,47,255,0.12);
+      border: 1px solid rgba(124,47,255,0.3);
+      color: var(--purpleL);
+    }
+
+    /* =========================================
+       SCREEN 1 — MENU
+    ========================================= */
+    #menu .inner {
+      padding: 56px 24px 40px;
+    }
+
+    .logo-mark {
+      font-family: var(--disp);
+      font-size: 38px;
+      font-weight: 800;
+      letter-spacing: -2px;
+      background: linear-gradient(120deg, #fff 0%, var(--teal) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1;
+      margin-bottom: 6px;
+    }
+    .menu-tagline {
+      font-size: 13px;
+      color: var(--gray);
+      font-weight: 300;
+      line-height: 1.7;
+      margin-bottom: 14px;
+    }
+    .menu-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 36px;
+    }
+
+    /* Fortune cards */
+    .f-cards { display: flex; flex-direction: column; gap: 12px; }
+
+    .f-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 22px;
+      cursor: pointer;
+      transition: border-color 0.2s, transform 0.15s;
+      position: relative;
+      overflow: hidden;
+      user-select: none;
+    }
+    .f-card::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, transparent, rgba(124,47,255,0.08));
+      opacity: 0;
+      transition: opacity 0.2s;
+      border-radius: 22px;
+    }
+    .f-card:hover  { border-color: rgba(124,47,255,0.35); transform: translateY(-2px); }
+    .f-card:active { transform: translateY(0); }
+    .f-card:hover::after { opacity: 1; }
+
+    /* Colored left stripe */
+    .f-card::before {
+      content: '';
+      position: absolute;
+      left: 0; top: 16px; bottom: 16px;
+      width: 3px;
+      border-radius: 0 3px 3px 0;
+      background: var(--stripe-color, var(--purple));
+    }
+
+    .f-top { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 10px; }
+
+    .f-icon {
+      width: 46px; height: 46px;
+      border-radius: 13px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px;
+    }
+    .f-icon-purple { background: rgba(124,47,255,0.18); }
+    .f-icon-teal   { background: rgba(0,255,209,0.1); }
+    .f-icon-gold   { background: rgba(255,215,0,0.1); }
+
+    .f-badge {
+      font-family: var(--mono);
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+    .f-badge-new  { background: var(--tealD); color: var(--teal); }
+    .f-badge-hot  { background: rgba(255,80,80,0.12); color: #FF8080; }
+    .f-badge-solo { background: rgba(255,215,0,0.1); color: var(--gold); }
+
+    .f-title {
+      font-family: var(--disp);
+      font-size: 21px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      margin-bottom: 6px;
+    }
+    .f-desc {
+      font-size: 12px;
+      color: var(--gray);
+      line-height: 1.75;
+      font-weight: 300;
+    }
+    .f-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+    .f-meta {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--grayD);
+    }
+    .f-arrow {
+      width: 30px; height: 30px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.05);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 13px;
+      color: var(--gray);
+    }
+
+    /* NEW — 4th card: numerology */
+    .f-card-special {
+      background: linear-gradient(135deg, rgba(124,47,255,0.08) 0%, rgba(0,255,209,0.04) 100%);
+      border-color: rgba(124,47,255,0.2);
+    }
+
+    /* =========================================
+       SCREEN 2 — INPUT
+    ========================================= */
+    #input .inner { padding: 0 24px 40px; }
+
+    .screen-title {
+      font-family: var(--disp);
+      font-size: 30px;
+      font-weight: 700;
+      letter-spacing: -1px;
+      line-height: 1.2;
+      margin-bottom: 28px;
+    }
+
+    .input-block { margin-bottom: 20px; }
+
+    .input-lbl {
+      font-size: 10px;
+      font-weight: 500;
+      color: var(--gray);
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      margin-bottom: 9px;
+    }
+    .input-wrap { position: relative; }
+    .input-at {
+      position: absolute;
+      left: 16px; top: 50%;
+      transform: translateY(-50%);
+      font-family: var(--mono);
+      font-size: 15px;
+      color: var(--gray);
+      pointer-events: none;
+    }
+    .x-inp {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 15px;
+      padding: 16px 16px 16px 34px;
+      color: var(--white);
+      font-family: var(--mono);
+      font-size: 15px;
+      outline: none;
+      transition: border-color 0.2s;
+      -webkit-appearance: none;
+    }
+    .x-inp:focus     { border-color: var(--purple); }
+    .x-inp::placeholder { color: var(--grayD); }
+
+    /* Number-only input (numerology) */
+    .num-inp {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 15px;
+      padding: 16px;
+      color: var(--white);
+      font-family: var(--mono);
+      font-size: 22px;
+      font-weight: 700;
+      outline: none;
+      text-align: center;
+      transition: border-color 0.2s;
+      letter-spacing: 4px;
+      -webkit-appearance: none;
+    }
+    .num-inp:focus { border-color: var(--teal); }
+    .num-inp::placeholder { color: var(--grayD); font-size: 16px; letter-spacing: 0; }
+
+    .input-preview {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      margin: 24px 0;
+    }
+    .preview-lbl {
+      font-size: 10px;
+      color: var(--gray);
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+    .preview-name {
+      font-family: var(--disp);
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+    .preview-desc {
+      font-size: 12px;
+      color: var(--gray);
+      line-height: 1.7;
+    }
+
+    .cta-btn {
+      width: 100%;
+      padding: 19px;
+      border-radius: 17px;
+      background: linear-gradient(135deg, var(--purple) 0%, #4B0FCC 100%);
+      border: none;
+      color: var(--white);
+      font-family: var(--disp);
+      font-size: 19px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.15s, filter 0.15s;
+      position: relative;
+      overflow: hidden;
+      letter-spacing: -0.3px;
+      -webkit-appearance: none;
+    }
+    .cta-btn::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(255,255,255,0.12) 0%, transparent 100%);
+    }
+    .cta-btn:active { transform: scale(0.975); filter: brightness(0.9); }
+
+    .cta-note {
+      text-align: center;
+      font-size: 11px;
+      color: var(--grayD);
+      margin-top: 10px;
+      line-height: 1.6;
+    }
+
+    /* =========================================
+       SCREEN 3 — PAYMENT
+    ========================================= */
+    #payment .inner { padding: 0 24px 40px; }
+
+    .coin-stage {
+      width: 140px; height: 140px;
+      margin: 32px auto 28px;
+      perspective: 600px;
+    }
+    .coin-3d {
+      width: 140px; height: 140px;
+      border-radius: 50%;
+      background: conic-gradient(
+        #FFD700 0deg, #FFA500 60deg, #FFE066 120deg,
+        #FFC200 180deg, #FFD700 240deg, #FFA500 300deg, #FFD700 360deg
+      );
+      box-shadow:
+        0 0 0 4px #B8860B,
+        0 0 40px rgba(255,215,0,0.35),
+        inset 0 3px 6px rgba(255,255,255,0.45),
+        inset 0 -3px 6px rgba(0,0,0,0.2);
+      display: flex; align-items: center; justify-content: center;
+      animation: coin-flip 2.5s ease-in-out infinite;
+      position: relative;
+    }
+    @keyframes coin-flip {
+      0%   { transform: rotateY(0deg); }
+      45%  { transform: rotateY(170deg); }
+      55%  { transform: rotateY(190deg); }
+      100% { transform: rotateY(360deg); }
+    }
+    .coin-face {
+      font-family: var(--disp);
+      font-size: 42px;
+      font-weight: 800;
+      color: rgba(80,40,0,0.7);
+      user-select: none;
+    }
+
+    .amt-block { text-align: center; margin-bottom: 32px; }
+    .amt-lbl {
+      font-size: 12px;
+      color: var(--gray);
+      letter-spacing: 0.1em;
+      margin-bottom: 6px;
+    }
+    .amt-val {
+      font-family: var(--disp);
+      font-size: 52px;
+      font-weight: 800;
+      letter-spacing: -3px;
+      line-height: 1;
+    }
+    .amt-val sup {
+      font-size: 24px;
+      font-weight: 600;
+      color: var(--gray);
+      vertical-align: super;
+    }
+    .amt-tax {
+      font-size: 12px;
+      color: var(--grayD);
+      margin-top: 4px;
+    }
+
+    .pay-methods { display: flex; flex-direction: column; gap: 10px; margin-bottom: 24px; }
+    .pay-method {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 15px;
+      padding: 15px 18px;
+      display: flex; align-items: center; gap: 14px;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      user-select: none;
+    }
+    .pay-method.sel {
+      border-color: var(--purple);
+      background: rgba(124,47,255,0.1);
+    }
+    .pay-icon {
+      width: 38px; height: 38px;
+      border-radius: 10px;
+      background: rgba(255,255,255,0.08);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px;
+    }
+    .pay-name  { font-weight: 500; font-size: 15px; }
+    .pay-sub   { font-size: 11px; color: var(--gray); margin-top: 2px; }
+    .pay-radio {
+      width: 20px; height: 20px;
+      border-radius: 50%;
+      border: 2px solid var(--border);
+      margin-left: auto;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .pay-radio.on::after {
+      content: '';
+      width: 9px; height: 9px;
+      border-radius: 50%;
+      background: var(--purple);
+    }
+
+    /* =========================================
+       SCREEN 4 — PROCESSING
+    ========================================= */
+    #processing {
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      gap: 0;
+    }
+
+    .proc-orb {
+      width: 170px; height: 170px;
+      border-radius: 50%;
+      background: radial-gradient(circle,
+        rgba(124,47,255,0.45) 0%,
+        rgba(0,255,209,0.1) 50%,
+        transparent 70%);
+      display: flex; align-items: center; justify-content: center;
+      animation: orb-pulse 1.8s ease-in-out infinite;
+      position: relative;
+      margin-bottom: 36px;
+    }
+    .proc-orb::before, .proc-orb::after {
+      content: '';
+      position: absolute;
+      border-radius: 50%;
+      border: 1px solid;
+      animation: ring-out 2s ease-out infinite;
+    }
+    .proc-orb::before {
+      inset: -24px;
+      border-color: rgba(124,47,255,0.25);
+    }
+    .proc-orb::after {
+      inset: -48px;
+      border-color: rgba(0,255,209,0.1);
+      animation-delay: 0.4s;
+    }
+    @keyframes orb-pulse {
+      0%, 100% { transform: scale(1); }
+      50%       { transform: scale(1.07); }
+    }
+    @keyframes ring-out {
+      0%   { transform: scale(0.75); opacity: 1; }
+      100% { transform: scale(1.25); opacity: 0; }
+    }
+    .orb-emoji { font-size: 52px; z-index: 1; }
+
+    .proc-h {
+      font-family: var(--disp);
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      text-align: center;
+      margin-bottom: 6px;
+    }
+    .proc-s {
+      font-size: 13px;
+      color: var(--gray);
+      text-align: center;
+      margin-bottom: 28px;
+    }
+
+    .proc-log {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 16px 12px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--teal);
+      height: 148px;
+      overflow: hidden;
+    }
+    .log-ln {
+      line-height: 2;
+      opacity: 0;
+      animation: log-in 0.25s ease forwards;
+    }
+    .log-ln.dim { color: rgba(0,255,209,0.35); }
+    @keyframes log-in {
+      from { opacity: 0; transform: translateY(4px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* =========================================
+       SCREEN 5 — RESULT
+    ========================================= */
+    #result .inner { padding: 0 20px 40px; }
+
+    .result-card {
+      background: linear-gradient(145deg,
+        #180830 0%, #0C1020 45%, #091820 100%);
+      border: 1px solid rgba(124,47,255,0.28);
+      border-radius: 26px;
+      padding: 26px;
+      position: relative;
+      overflow: hidden;
+      margin-bottom: 14px;
+      box-shadow:
+        0 0 80px rgba(124,47,255,0.1),
+        0 0 20px rgba(0,255,209,0.04);
+    }
+    /* Holographic top stripe */
+    .result-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 1px;
+      background: linear-gradient(90deg,
+        transparent 0%, var(--purple) 30%,
+        var(--teal) 60%, transparent 100%);
+    }
+    /* Bokeh orb bg */
+    .result-card::after {
+      content: '';
+      position: absolute;
+      right: -60px; top: -60px;
+      width: 220px; height: 220px;
+      border-radius: 50%;
+      background: radial-gradient(circle,
+        rgba(124,47,255,0.18) 0%, transparent 65%);
+      pointer-events: none;
+    }
+
+    .rc-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 22px;
+    }
+    .rc-logo {
+      font-family: var(--disp);
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--teal);
+      letter-spacing: -1px;
+    }
+    .rc-date {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--grayD);
+    }
+
+    .rc-handle {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--gray);
+      margin-bottom: 4px;
+    }
+    .rc-type {
+      font-family: var(--disp);
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      margin-bottom: 20px;
+    }
+
+    /* Signal meters */
+    .meter { margin-bottom: 12px; }
+    .meter-row {
+      display: flex; justify-content: space-between; align-items: baseline;
+      margin-bottom: 7px;
+    }
+    .meter-lbl {
+      font-family: var(--mono);
+      font-size: 9px;
+      color: var(--gray);
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+    }
+    .meter-val {
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--teal);
+    }
+    .meter-bar {
+      height: 5px;
+      background: rgba(255,255,255,0.05);
+      border-radius: 100px;
+      overflow: hidden;
+    }
+    .meter-fill {
+      height: 100%;
+      border-radius: 100px;
+      background: linear-gradient(90deg, var(--purple), var(--teal));
+      width: 0%;
+      transition: width 1.2s cubic-bezier(.4,0,.2,1) 0.3s;
+    }
+
+    .rc-divider {
+      height: 1px;
+      background: var(--border);
+      margin: 20px 0;
+    }
+
+    .rc-fortune {
+      font-size: 14px;
+      line-height: 2;
+      color: rgba(255,255,255,0.82);
+      font-weight: 300;
+      letter-spacing: 0.02em;
+    }
+    .rc-fortune .hl { color: var(--teal); font-weight: 500; }
+
+    .rc-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin: 18px 0;
+    }
+    .rc-tag {
+      background: rgba(124,47,255,0.14);
+      border: 1px solid rgba(124,47,255,0.28);
+      border-radius: 100px;
+      padding: 4px 11px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--purpleL);
+    }
+
+    .lucky-box {
+      background: rgba(0,255,209,0.04);
+      border: 1px solid rgba(0,255,209,0.14);
+      border-radius: 14px;
+      padding: 16px;
+      margin-top: 4px;
+    }
+    .lucky-lbl {
+      font-family: var(--mono);
+      font-size: 9px;
+      color: var(--teal);
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+    .lucky-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+    }
+    .lucky-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: rgba(255,255,255,0.65);
+    }
+    .lucky-item .e { font-size: 15px; }
+
+    .rc-watermark {
+      text-align: right;
+      margin-top: 18px;
+      font-family: var(--mono);
+      font-size: 9px;
+      color: rgba(255,255,255,0.12);
+      letter-spacing: 0.1em;
+    }
+
+    /* Action buttons */
+    .act-btn {
+      width: 100%;
+      padding: 18px;
+      border-radius: 16px;
+      font-family: var(--disp);
+      font-size: 17px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.15s, filter 0.15s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      letter-spacing: -0.3px;
+      -webkit-appearance: none;
+    }
+    .act-btn:active { transform: scale(0.975); }
+    .act-primary {
+      background: linear-gradient(135deg, #1A9BF0 0%, #1480CF 100%);
+      border: none;
+      color: #fff;
+    }
+    .act-secondary {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.12);
+      color: var(--gray);
+    }
+    .act-ghost {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--grayD);
+      font-size: 14px;
+      padding: 14px;
+    }
+
+    /* =========================================
+       TOAST
+    ========================================= */
+    .toast {
+      position: fixed;
+      bottom: 90px; left: 50%;
+      transform: translateX(-50%);
+      background: rgba(255,255,255,0.1);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 100px;
+      padding: 11px 22px;
+      font-size: 13px;
+      z-index: 9999;
+      white-space: nowrap;
+      animation: toast-anim 0.3s ease;
+    }
+    @keyframes toast-anim {
+      from { opacity: 0; transform: translateX(-50%) translateY(10px); }
+      to   { opacity: 1; transform: translateX(-50%) translateY(0); }
+    }
+
+    /* Safe area bottom placeholder */
+    .sab { height: 20px; }
+
+    /* =========================================
+       FORTUNE TYPE: NUMEROLOGY — special input
+    ========================================= */
+    .numer-hint {
+      font-size: 11px;
+      color: var(--gray);
+      text-align: center;
+      margin-top: 8px;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+
+<div class="grid-bg"></div>
+<div class="scanlines"></div>
+
+<div id="app">
+
+  <!-- ========== SCREEN 0: SPLASH ========== -->
+  <div id="splash" class="screen active" onclick="onSplashTap()">
+    <div class="splash-orb">
+      <div class="splash-logo">ura.</div>
+    </div>
+    <div class="splash-sub">あなたのXが、今日の運を知っている。</div>
+    <div class="splash-blink"></div>
+    <div class="splash-skip">タップでスキップ</div>
+  </div>
+
+  <!-- ========== SCREEN 1: MENU ========== -->
+  <div id="menu" class="screen">
+    <div class="screen-scroll">
+      <div class="inner" style="padding:56px 24px 40px;">
+
+        <div class="logo-mark">ura.</div>
+        <div class="menu-tagline">Xのデジタル電波で読む、<br>まったく新しい占い</div>
+        <div class="menu-pills">
+          <span class="pill pill-teal">¥100 固定</span>
+          <span class="pill pill-teal">追加課金ゼロ</span>
+          <span class="pill pill-purple">60秒で完結</span>
+        </div>
+
+        <div class="f-cards">
+
+          <!-- Card 1: Signal -->
+          <div class="f-card" style="--stripe-color:var(--purple)" onclick="sel('signal')">
+            <div class="f-top">
+              <div class="f-icon f-icon-purple">📡</div>
+              <span class="f-badge f-badge-new">NEW</span>
+            </div>
+            <div class="f-title">シグナル占い</div>
+            <div class="f-desc">Xハンドルを入力するだけ。AIがあなたのデジタル周波数（Hz）を解析し、今日だけの運命とラッキーアクションを導き出す。生年月日一切不要。</div>
+            <div class="f-foot">
+              <div class="f-meta">⏱ 60秒 / ¥100</div>
+              <div class="f-arrow">→</div>
+            </div>
+          </div>
+
+          <!-- Card 2: Compatibility -->
+          <div class="f-card" style="--stripe-color:var(--teal)" onclick="sel('compat')">
+            <div class="f-top">
+              <div class="f-icon f-icon-teal">⚡</div>
+              <span class="f-badge f-badge-hot">HOT</span>
+            </div>
+            <div class="f-title">電波相性占い</div>
+            <div class="f-desc">ふたりのXハンドルを入力。それぞれのデジタル周波数が干渉しあう「相性波長」を解析。恋愛・仕事・推し活すべてに使える。</div>
+            <div class="f-foot">
+              <div class="f-meta">⏱ 60秒 / ¥100</div>
+              <div class="f-arrow">→</div>
+            </div>
+          </div>
+
+          <!-- Card 3: Mission (no input) -->
+          <div class="f-card" style="--stripe-color:var(--gold)" onclick="sel('mission')">
+            <div class="f-top">
+              <div class="f-icon f-icon-gold">🎯</div>
+              <span class="f-badge f-badge-solo">入力不要</span>
+            </div>
+            <div class="f-title">今日の使命</div>
+            <div class="f-desc">ハンドル不要。今この瞬間の宇宙シグナルを受信して、今日あなたがやるべき「使命」をひと言で告げる。朝のルーティンに。</div>
+            <div class="f-foot">
+              <div class="f-meta">⏱ 30秒 / ¥100</div>
+              <div class="f-arrow">→</div>
+            </div>
+          </div>
+
+          <!-- Card 4: Numerology (world-first) -->
+          <div class="f-card f-card-special" style="--stripe-color:var(--teal)" onclick="sel('numer')">
+            <div class="f-top">
+              <div class="f-icon f-icon-teal">🔢</div>
+              <span class="f-badge f-badge-new">世界初</span>
+            </div>
+            <div class="f-title">フォロワー数霊</div>
+            <div class="f-desc">フォロワー数を入力。数字をデジタル霊数に変換し、あなたの「SNS宿命コード」と今後の運気を読み解く。生まれた日でなく、今この数字に意味がある。</div>
+            <div class="f-foot">
+              <div class="f-meta">⏱ 45秒 / ¥100</div>
+              <div class="f-arrow">→</div>
+            </div>
+          </div>
+
+        </div>
+        <div class="sab"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== SCREEN 2: INPUT ========== -->
+  <div id="input" class="screen">
+    <div class="top-bar">
+      <div class="back-btn" onclick="goBack()">←</div>
+      <div class="top-label" id="inp-bread">シグナル占い</div>
+    </div>
+    <div class="screen-scroll">
+      <div class="inner" style="padding:0 24px 40px;">
+        <div class="screen-title" id="inp-title">あなたの<br>Xハンドルは？</div>
+
+        <div class="input-block" id="inp-blk1">
+          <div class="input-lbl">X ハンドル（@以降）</div>
+          <div class="input-wrap">
+            <div class="input-at">@</div>
+            <input type="text" class="x-inp" id="h1" placeholder="例：uranote_ai"
+              autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+          </div>
+        </div>
+
+        <div class="input-block" id="inp-blk2" style="display:none;">
+          <div class="input-lbl">もうひとりの Xハンドル</div>
+          <div class="input-wrap">
+            <div class="input-at">@</div>
+            <input type="text" class="x-inp" id="h2" placeholder="例：partner_handle"
+              autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+          </div>
+        </div>
+
+        <div class="input-block" id="inp-blk3" style="display:none;">
+          <div class="input-lbl">フォロワー数（現在の数）</div>
+          <input type="number" class="num-inp" id="h3" placeholder="例　1234"
+            inputmode="numeric" pattern="[0-9]*" min="0">
+          <div class="numer-hint">Xのプロフィールで確認できる現在のフォロワー数を入力してください</div>
+        </div>
+
+        <div class="input-preview">
+          <div class="preview-lbl">占い内容</div>
+          <div class="preview-name" id="prev-name">シグナル占い</div>
+          <div class="preview-desc" id="prev-desc">あなたのXハンドルからデジタル周波数を解析し、今日の運勢・ラッキーアクション・キーワードを読み解きます。</div>
+        </div>
+
+        <button class="cta-btn" onclick="goPay()">¥100 で占う →</button>
+        <div class="cta-note">追加課金・自動更新なし。1回完結。<br>決済は Stripe セキュア処理。</div>
+        <div class="sab"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== SCREEN 3: PAYMENT ========== -->
+  <div id="payment" class="screen">
+    <div class="top-bar">
+      <div class="back-btn" onclick="goBack()">←</div>
+      <div class="top-label">お支払い</div>
+    </div>
+    <div class="screen-scroll">
+      <div class="inner" style="padding:0 24px 40px;">
+        <div class="coin-stage">
+          <div class="coin-3d"><div class="coin-face">¥</div></div>
+        </div>
+
+        <div class="amt-block">
+          <div class="amt-lbl">お支払い金額</div>
+          <div class="amt-val"><sup>¥</sup>100</div>
+          <div class="amt-tax">（税込）追加課金なし・自動更新なし</div>
+        </div>
+
+        <div class="pay-methods">
+          <div class="pay-method sel" id="pm-apple" onclick="pickPay('apple')">
+            <div class="pay-icon">🍎</div>
+            <div>
+              <div class="pay-name">Apple Pay</div>
+              <div class="pay-sub">Face ID / Touch ID で即時決済</div>
+            </div>
+            <div class="pay-radio on" id="pr-apple"></div>
+          </div>
+          <div class="pay-method" id="pm-card" onclick="pickPay('card')">
+            <div class="pay-icon">💳</div>
+            <div>
+              <div class="pay-name">クレジットカード</div>
+              <div class="pay-sub">Stripe セキュア決済</div>
+            </div>
+            <div class="pay-radio" id="pr-card"></div>
+          </div>
+          <div class="pay-method" id="pm-google" onclick="pickPay('google')">
+            <div class="pay-icon">🤖</div>
+            <div>
+              <div class="pay-name">Google Pay</div>
+              <div class="pay-sub">ワンタップで完了</div>
+            </div>
+            <div class="pay-radio" id="pr-google"></div>
+          </div>
+        </div>
+
+        <a class="cta-btn" id="pay-btn" href="#" onclick="goProc(event)" style="display:block;text-align:center;text-decoration:none;">Stripe で安全に決済する →</a>
+        <button class="cta-btn" id="result-btn" style="display:none;background:linear-gradient(135deg,#00FFD1,#00c8a4);color:#07070F;font-weight:800;" onclick="goResult()">✨ 決済完了 → 占いを見る</button>
+        <div class="cta-note" id="pay-note">
+          タップするとStripeの決済ページが新しいタブで開きます。<br>
+          占い師への追加DM・勧誘・高額商品提案は一切ありません。<br>
+          本結果はAI生成であり、エンターテインメントです。
+        </div>
+        <div class="cta-note" id="result-note" style="display:none;color:rgba(0,255,209,0.8);font-weight:600;">
+          ↑ 決済が完了したらこのボタンをタップ！
+        </div>
+        <div class="sab"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== SCREEN 4: PROCESSING ========== -->
+  <div id="processing" class="screen">
+    <div class="proc-orb">
+      <div class="orb-emoji" id="orb-e">📡</div>
+    </div>
+    <div class="proc-h" id="proc-h">シグナルを受信中…</div>
+    <div class="proc-s" id="proc-s">Xのデジタル電波を解析しています</div>
+    <div class="proc-log" id="proc-log"></div>
+  </div>
+
+  <!-- ========== SCREEN 5: RESULT ========== -->
+  <div id="result" class="screen">
+    <div class="top-bar" style="padding-top:20px;">
+      <div class="back-btn" onclick="gMenu()">×</div>
+      <div class="top-label">占い結果</div>
+    </div>
+    <div class="screen-scroll">
+      <div class="inner" style="padding:0 20px 40px;">
+
+        <!-- The shareable card -->
+        <div class="result-card" id="res-card">
+          <div class="rc-header">
+            <div class="rc-logo">ura.</div>
+            <div class="rc-date" id="rc-date"></div>
+          </div>
+          <div class="rc-handle" id="rc-handle">@handle</div>
+          <div class="rc-type" id="rc-type">シグナル占い</div>
+
+          <!-- Signal meters (hidden for mission/numer) -->
+          <div id="meters">
+            <div class="meter">
+              <div class="meter-row">
+                <span class="meter-lbl">DIGITAL FREQUENCY</span>
+                <span class="meter-val" id="m-hz">7.3 Hz</span>
+              </div>
+              <div class="meter-bar"><div class="meter-fill" id="mf-hz"></div></div>
+            </div>
+            <div class="meter">
+              <div class="meter-row">
+                <span class="meter-lbl">LUCK INDEX</span>
+                <span class="meter-val" id="m-luck">82%</span>
+              </div>
+              <div class="meter-bar"><div class="meter-fill" id="mf-luck"></div></div>
+            </div>
+          </div>
+
+          <div class="rc-divider"></div>
+
+          <div class="rc-fortune" id="rc-fortune">占い結果がここに入ります。</div>
+
+          <div class="rc-tags" id="rc-tags"></div>
+
+          <div class="lucky-box">
+            <div class="lucky-lbl">TODAY'S LUCKY SIGNAL</div>
+            <div class="lucky-grid">
+              <div class="lucky-item"><span class="e">🎨</span><span id="l-color">ラベンダー</span></div>
+              <div class="lucky-item"><span class="e">💬</span><span id="l-word">「なんとなく」</span></div>
+              <div class="lucky-item"><span class="e">📍</span><span id="l-place">窓際の席</span></div>
+              <div class="lucky-item"><span class="e">⏰</span><span id="l-time">14:00〜16:00</span></div>
+            </div>
+          </div>
+
+          <div class="rc-watermark">ura. — Powered by Digital Signal Analysis</div>
+        </div>
+
+        <!-- Share / action buttons -->
+        <button class="act-btn act-primary" onclick="shareX()">𝕏 にそのまま投稿する</button>
+        <button class="act-btn act-secondary" onclick="copyText()">📋 テキストをコピー</button>
+        <button class="act-btn act-ghost" onclick="gMenu()">もう一度占う</button>
+
+        <div class="sab"></div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- #app -->
+
+<script>
+/* ====================================================
+   DATA TABLES
+==================================================== */
+const FORTUNES = {
+  signal: {
+    name:'シグナル占い', icon:'📡',
+    desc:'あなたのXハンドルからデジタル周波数を解析し、今日の運勢・ラッキーアクション・キーワードを読み解きます。',
+    title:'あなたの<br>Xハンドルは？',
+    blocks:[1],
+    procH:'シグナルを受信中…',
+    procS:'Xのデジタル電波を解析しています',
+    logs:[
+      '> X handle verified... OK',
+      '> Scanning post rhythm signatures...',
+      '> Calculating digital frequency...',
+      '> Resonance index: {HZ} Hz',
+      '> Mapping luck probability field...',
+      '> Generating fortune matrix... ██████ 100%',
+      '> Signal received. Fortune ready.',
+    ],
+    meters: true,
+  },
+  compat: {
+    name:'電波相性占い', icon:'⚡',
+    desc:'ふたりのXハンドルのデジタル周波数が干渉しあう「相性波長」を解析します。',
+    title:'ふたりの<br>Xハンドルは？',
+    blocks:[1,2],
+    procH:'周波数を干渉解析中…',
+    procS:'ふたりの波長を照合しています',
+    logs:[
+      '> Loading frequency profile #1...',
+      '> Loading frequency profile #2...',
+      '> Calculating interference pattern...',
+      '> Resonance overlap: {COMPAT}%',
+      '> Sync coefficient analysis...',
+      '> Generating compatibility matrix... ██████ 100%',
+      '> Dual signal analyzed. Result ready.',
+    ],
+    meters: true,
+  },
+  mission: {
+    name:'今日の使命', icon:'🎯',
+    desc:'宇宙のシグナルを受信して、今日あなたがやるべき使命をひと言で告げます。入力不要です。',
+    title:'今この瞬間の<br>宇宙シグナルを受信',
+    blocks:[],
+    procH:'宇宙からのシグナルを受信中…',
+    procS:'宇宙の周波数と同調しています',
+    logs:[
+      '> Connecting to cosmic relay node...',
+      '> Reading universal timestamp...',
+      '> Calibrating mission frequency...',
+      '> Destiny cross-reference... complete',
+      '> Mission clarity: {MISSION_CLR}%',
+      '> Encoding signal message... ██████ 100%',
+      '> Transmission complete. Mission decoded.',
+    ],
+    meters: false,
+  },
+  numer: {
+    name:'フォロワー数霊', icon:'🔢',
+    desc:'フォロワー数をデジタル霊数に変換し、あなたのSNS宿命コードと今後の運気を読み解きます。',
+    title:'フォロワー数を<br>教えてください',
+    blocks:[3],
+    procH:'数霊変換中…',
+    procS:'フォロワー数から宿命コードを抽出しています',
+    logs:[
+      '> Input received: {NUM} followers',
+      '> Applying digital numerology reduction...',
+      '> Primary code: {CODE}',
+      '> Mapping SNS destiny matrix...',
+      '> Resonance calibration... complete',
+      '> Fate vector computed... ██████ 100%',
+      '> Destiny code unlocked. Fortune ready.',
+    ],
+    meters: true,
+  },
+};
+
+const FREQ_TYPES = [
+  '共鳴モード','拡張モード','静寂モード','集中モード',
+  '解放モード','受信モード','発信モード','統合モード','増幅モード','還流モード'
+];
+
+const HZ_TABLE    = [3.7,4.2,5.1,5.9,6.3,7.1,7.8,8.4,9.0,9.6];
+const LUCK_TABLE  = [62,67,71,75,78,82,85,88,91,94];
+const COMPAT_TABLE= [55,62,68,72,76,81,85,88,92,96];
+
+const TEXTS = {
+  signal:[
+    (h,fr,t)=>`今日の@${h}のデジタル周波数は<span class="hl">${fr}</span>。周囲のエネルギーと深く同調しやすい状態です。<span class="hl">${t}</span>の間、インスピレーションが最高点に達します。気になったことはすぐメモして。`,
+    (h,fr,t)=>`@${h}から受信したシグナルは<span class="hl">${fr}</span>を示しています。今日は動くより「受け取る」日。<span class="hl">${t}</span>に届くメッセージが、ここ数週間のテーマへの答えになるかもしれません。`,
+    (h,fr,t)=>`解析完了。@${h}の今日の波長は<span class="hl">${fr}</span>。エネルギーが外向きに開いている状態です。<span class="hl">${t}</span>に軽い行動をひとつ起こすだけで、思いがけない展開が始まります。`,
+    (h,fr,t)=>`@${h}の周波数パターンに<span class="hl">${fr}</span>の特徴が現れています。今日は「受け取る力」が増幅された日。<span class="hl">${t}</span>、誰かからの連絡や言葉に大切なヒントが隠れています。`,
+    (h,fr,t)=>`今日の@${h}：波長は<span class="hl">${fr}</span>、感度は最高水準。いつもよりひとつ多く「ありがとう」を言ってみて。それが<span class="hl">${t}</span>以降の流れを大きく変えます。`,
+  ],
+  compat:[
+    (h1,h2,c)=>`@${h1}と@${h2}の周波数干渉率は<span class="hl">${c}%</span>。これは<span class="hl">補完共鳴型</span>——違いが大きいほど引き合う稀なペアリング。お互いの「弱点」が相手の「強点」に完全に重なっています。`,
+    (h1,h2,c)=>`解析結果：@${h1}と@${h2}は<span class="hl">同期共鳴型（${c}%）</span>。ふたりが同じ方向を向いたとき、その力は掛け算になる。今日、ひとつだけ「本音」を伝えてみて。`,
+    (h1,h2,c)=>`@${h1}と@${h2}の相性波長：<span class="hl">循環補完型（${c}%）</span>。一方が落ちているとき、もう一方は上がっている——天然のバランサー同士。依存でなく、支え合いが自然に生まれるペア。`,
+    (h1,h2,c)=>`周波数干渉パターン：<span class="hl">増幅干渉型（${c}%）</span>。ふたりの波長が重なるほど、それぞれの個性が際立つ。「似てない」が最大の強み。`,
+    (h1,h2,c)=>`@${h1}と@${h2}のシグナル：<span class="hl">非線形共鳴（${c}%）</span>。論理では説明できない「引力」がある。今日このふたりが話せば、何かが動き始める。`,
+  ],
+  mission:[
+    ()=>`今この瞬間の宇宙シグナルが告げる使命：<span class="hl">「誰かのために、何かを始めること」</span>。今日やる行動の基準をそこに置いてみて。思いがけない感謝が返ってきます。`,
+    ()=>`受信完了。今日の使命は<span class="hl">「自分の直感を、一度だけ完全に信じること」</span>。論理より先に動く瞬間をひとつ作ってみて。それが今日の転換点になります。`,
+    ()=>`宇宙からのシグナル：<span class="hl">「手放すことで、入ってくる」</span>。今日はひとつ、こだわりを緩めてみて。そこにスペースが生まれ、次のステージへの扉が開きます。`,
+    ()=>`今日の使命：<span class="hl">「声に出すこと」</span>。頭の中に留めてきた言葉を、今日は誰かに届けてみて。言葉が動き出すと、現実も動き始めます。`,
+    ()=>`宇宙の周波数が告げる今日の使命：<span class="hl">「休むことを選ぶ」</span>。動き続けることだけが前進ではない。今日の充電が、明日の加速になります。`,
+  ],
+  numer:[
+    (n,code)=>`フォロワー数${n}から抽出された宿命コードは<span class="hl">${code}</span>。このコードを持つ人は「つながりの触媒」——あなたの発信が誰かの人生を変えるタイミングが近づいています。`,
+    (n,code)=>`デジタル霊数変換結果：フォロワー数${n} → 宿命コード<span class="hl">${code}</span>。「${code}」は拡張と共鳴のシンボル。今がフォロワーと深くつながりなおすベストな時期です。`,
+    (n,code)=>`${n}という数字は、霊数変換で<span class="hl">${code}</span>になります。このコードは「転換の数」——今あるつながりが、近い将来まったく違う形で花開きます。`,
+    (n,code)=>`フォロワー数${n}の霊数は<span class="hl">${code}</span>。「${code}」は完成と循環のサイクルを示す数。今周期のSNS活動の総括が近い。このタイミングで方向性を一度整理して。`,
+    (n,code)=>`解析完了。${n}フォロワー → 宿命コード<span class="hl">${code}</span>。このコードが示すのは「共鳴波及型」——あなたが本音で発信するとき、それは想像以上の速さで広がります。`,
+  ],
+};
+
+const KEYWORDS = {
+  signal:  [['#同調','#流れに乗る','#午後の引力'],['#受信感度MAX','#静かな転換','#ひらめき'],['#拡張波','#行動の日','#タイミング'],['#共鳴体質','#本音の日','#受け取る'],['#増幅期','#感謝ループ','#今がその時']],
+  compat:  [['#補完関係','#干渉の美','#引力'],['#同期共鳴','#本音の日','#進展'],['#天然バランス','#循環共存','#絆'],['#増幅ペア','#似てない強み','#化学反応'],['#非線形引力','#説明できない縁','#今動く']],
+  mission: [['#利他の日','#きっかけ','#感謝の連鎖'],['#直感信頼','#先に動く','#転換点'],['#手放す','#余白','#次のステージ'],['#声に出す','#言葉の力','#届ける'],['#充電日','#選ぶ勇気','#加速の前夜']],
+  numer:   [['#宿命コード','#触媒の人','#タイミング'],['#拡張共鳴','#つながりなおす','#今がその時'],['#転換の数','#花開く準備','#循環'],['#完成サイクル','#整理と更新','#次の周期'],['#共鳴波及','#本音発信','#広がる力']],
+};
+
+const LUCKY = [
+  { color:'ラベンダー',word:'「なんとなく」',place:'窓際の席',time:'14:00〜16:00' },
+  { color:'ペールミント',word:'「ちょっと待って」',place:'角の席',time:'09:00〜11:00' },
+  { color:'テラコッタ',word:'「そういえば」',place:'移動中',time:'18:00〜20:00' },
+  { color:'アイスブルー',word:'「わかった」',place:'静かな場所',time:'07:00〜09:00' },
+  { color:'スモーキーピンク',word:'「ありがとう」',place:'カフェ',time:'12:00〜13:00' },
+  { color:'オフホワイト',word:'「実はね」',place:'帰り道',time:'20:00〜22:00' },
+  { color:'コーラル',word:'「大丈夫」',place:'公園',time:'11:00〜12:00' },
+  { color:'スレートブルー',word:'「もう一回」',place:'自分の部屋',time:'23:00〜01:00' },
+];
+
+const DESTINY_CODES = ['Λ-7','Σ-3','Ω-9','Π-2','Φ-6','Δ-4','Ψ-8','Θ-1','Ξ-5','Γ-0'];
+const TIMES = ['07:00〜09:00','10:00〜12:00','13:00〜15:00','14:00〜16:00','16:00〜18:00','18:00〜20:00','20:00〜22:00'];
+
+/* ====================================================
+   STRIPE PAYMENT LINKS
+   ※ テストモード用URL。本番切替後は本番URLに差し替える
+==================================================== */
+const STRIPE_LINKS = {
+  signal:  'https://buy.stripe.com/test_5kQ4gB6UD6zheef16y8Ra00',
+  compat:  'https://buy.stripe.com/test_5kQ4gB6UD6zheef16y8Ra00', // 後で個別リンクに差替
+  mission: 'https://buy.stripe.com/test_5kQ4gB6UD6zheef16y8Ra00', // 後で個別リンクに差替
+  numer:   'https://buy.stripe.com/test_5kQ4gB6UD6zheef16y8Ra00', // 後で個別リンクに差替
+};
+
+/* ====================================================
+   STATE
+==================================================== */
+let curScreen = 'splash';
+let history   = [];
+let curType   = 'signal';
+let chosenPay = 'apple';
+
+/* ====================================================
+   SCREEN ROUTING
+==================================================== */
+function go(id, addHist = true) {
+  const cur = document.querySelector('.screen.active');
+  if (cur) {
+    cur.classList.add('exit-left');
+    cur.classList.remove('active');
+    setTimeout(() => cur.classList.remove('exit-left'), 380);
+  }
+  if (addHist && curScreen) history.push(curScreen);
+  curScreen = id;
+  document.getElementById(id).classList.add('active');
+}
+
+function goBack() {
+  if (!history.length) return;
+  const prev = history.pop();
+  const cur = document.querySelector('.screen.active');
+  if (cur) cur.classList.remove('active');
+  curScreen = prev;
+  document.getElementById(prev).classList.add('active');
+}
+
+function gMenu() { history = []; go('menu'); }
+
+/* ====================================================
+   SPLASH
+==================================================== */
+let splashGone = false;
+function onSplashTap() { if (!splashGone) { splashGone = true; go('menu'); } }
+setTimeout(() => { if (!splashGone) { splashGone = true; go('menu'); } }, 2600);
+
+/* ====================================================
+   MENU → INPUT
+==================================================== */
+function sel(type) {
+  curType = type;
+  const f = FORTUNES[type];
+  document.getElementById('inp-bread').textContent = f.name;
+  document.getElementById('inp-title').innerHTML   = f.title;
+  document.getElementById('prev-name').textContent = f.name;
+  document.getElementById('prev-desc').textContent = f.desc;
+
+  // Show/hide input blocks
+  document.getElementById('inp-blk1').style.display = f.blocks.includes(1) ? 'block' : 'none';
+  document.getElementById('inp-blk2').style.display = f.blocks.includes(2) ? 'block' : 'none';
+  document.getElementById('inp-blk3').style.display = f.blocks.includes(3) ? 'block' : 'none';
+
+  go('input');
+}
+
+/* ====================================================
+   INPUT → PAYMENT
+==================================================== */
+function goPay() { go('payment'); }
+
+/* ====================================================
+   PAYMENT
+==================================================== */
+function pickPay(id) {
+  chosenPay = id;
+  ['apple','card','google'].forEach(k => {
+    document.getElementById(`pm-${k}`).classList.toggle('sel', k === id);
+    const r = document.getElementById(`pr-${k}`);
+    r.classList.toggle('on', k === id);
+  });
+}
+
+/* ====================================================
+   PAYMENT → STRIPE（実決済）
+==================================================== */
+function goProc(e) {
+  e.preventDefault();
+  // 決済前に入力内容をlocalStorageに保存
+  localStorage.setItem('ura_state', JSON.stringify({
+    type: curType,
+    h1: document.getElementById('h1').value || '',
+    h2: document.getElementById('h2').value || '',
+    h3: document.getElementById('h3').value || '',
+  }));
+  // Stripe Payment Linkを新しいタブで開く（<a>タグ経由でBraveのブロック回避）
+  const a = document.createElement('a');
+  a.href = STRIPE_LINKS[curType];
+  a.target = '_blank';
+  a.rel = 'noopener';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  // ボタンを切り替えて「占い結果を見る」を表示
+  document.getElementById('pay-btn').style.display = 'none';
+  document.getElementById('pay-note').style.display = 'none';
+  document.getElementById('result-btn').style.display = 'block';
+  document.getElementById('result-note').style.display = 'block';
+}
+
+function goResult() {
+  const saved = JSON.parse(localStorage.getItem('ura_state') || '{}');
+  if (!saved.type) { alert('入力情報が見つかりません。もう一度最初からお試しください。'); return; }
+  curType = saved.type;
+  document.getElementById('h1').value = saved.h1;
+  document.getElementById('h2').value = saved.h2;
+  document.getElementById('h3').value = saved.h3;
+  localStorage.removeItem('ura_state');
+  splashGone = true;
+  const cur = document.querySelector('.screen.active');
+  if (cur) cur.classList.remove('active');
+  go('processing', false);
+  runProcessing();
+}
+
+/* ====================================================
+   STRIPE決済完了後の復帰処理（?paid=1 を検知）
+==================================================== */
+window.addEventListener('DOMContentLoaded', () => {
+  const params = new URLSearchParams(location.search);
+  if (params.get('paid') !== '1') return;
+
+  const saved = JSON.parse(localStorage.getItem('ura_state') || '{}');
+  if (!saved.type) return;
+
+  // 保存状態を復元
+  curType = saved.type;
+  document.getElementById('h1').value = saved.h1;
+  document.getElementById('h2').value = saved.h2;
+  document.getElementById('h3').value = saved.h3;
+  localStorage.removeItem('ura_state');
+
+  // スプラッシュをスキップして処理→結果画面へ
+  splashGone = true;
+  const cur = document.querySelector('.screen.active');
+  if (cur) cur.classList.remove('active');
+  go('processing', false);
+  runProcessing();
+});
+
+function runProcessing() {
+  const f   = FORTUNES[curType];
+  const num = document.getElementById('h3').value || '1234';
+  const hz  = pick(HZ_TABLE);
+  const compat = pick(COMPAT_TABLE);
+  const mclr   = pick(LUCK_TABLE);
+  const code   = pick(DESTINY_CODES);
+
+  document.getElementById('orb-e').textContent = f.icon;
+  document.getElementById('proc-h').textContent = f.procH;
+  document.getElementById('proc-s').textContent = f.procS;
+
+  const logEl = document.getElementById('proc-log');
+  logEl.innerHTML = '';
+
+  const logs = f.logs.map(l => l
+    .replace('{HZ}', hz)
+    .replace('{COMPAT}', compat)
+    .replace('{MISSION_CLR}', mclr)
+    .replace('{NUM}', num)
+    .replace('{CODE}', code)
+  );
+
+  let i = 0;
+  const iv = setInterval(() => {
+    if (i >= logs.length) {
+      clearInterval(iv);
+      setTimeout(() => { buildResult(); go('result'); }, 600);
+      return;
+    }
+    const ln = document.createElement('div');
+    ln.className = 'log-ln' + (i < logs.length - 1 ? ' dim' : '');
+    ln.textContent = logs[i];
+    logEl.appendChild(ln);
+    logEl.scrollTop = logEl.scrollHeight;
+    i++;
+  }, 480);
+}
+
+/* ====================================================
+   BUILD RESULT
+==================================================== */
+function buildResult() {
+  const h1    = (document.getElementById('h1').value || 'you').replace(/^@/,'');
+  const h2    = (document.getElementById('h2').value || 'partner').replace(/^@/,'');
+  const numV  = document.getElementById('h3').value || '1234';
+  const seed  = strSeed(h1 + h2 + numV + dateSeed());
+  const pk    = (arr, off=0) => arr[(seed + off) % arr.length];
+
+  // Date
+  const now   = new Date();
+  const ds    = `${now.getFullYear()}.${pad2(now.getMonth()+1)}.${pad2(now.getDate())}`;
+  document.getElementById('rc-date').textContent = ds;
+
+  // Handle display
+  const handleTxt = curType === 'compat'  ? `@${h1} × @${h2}`
+                  : curType === 'mission' ? `${ds} 宇宙シグナル`
+                  : curType === 'numer'   ? `${numV} followers`
+                  : `@${h1}`;
+  document.getElementById('rc-handle').textContent = handleTxt;
+  document.getElementById('rc-type').textContent   = FORTUNES[curType].name;
+
+  // Meters
+  const showMeters = FORTUNES[curType].meters;
+  document.getElementById('meters').style.display = showMeters ? 'block' : 'none';
+  if (showMeters) {
+    const hz   = pk(HZ_TABLE, 0);
+    const luck = pk(LUCK_TABLE, 1);
+    document.getElementById('m-hz').textContent   = `${hz} Hz`;
+    document.getElementById('m-luck').textContent = `${luck}%`;
+    // Trigger CSS transition
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        document.getElementById('mf-hz').style.width   = `${(hz/10)*100}%`;
+        document.getElementById('mf-luck').style.width = `${luck}%`;
+      });
+    });
+  }
+
+  // Fortune text
+  const freq   = pk(FREQ_TYPES, 2);
+  const time   = pk(TIMES, 3);
+  const compat = pk(COMPAT_TABLE, 4);
+  const code   = pk(DESTINY_CODES, 5);
+  const texts  = TEXTS[curType];
+  let fortuneHTML = '';
+  if      (curType === 'signal')  fortuneHTML = pk(texts,6)(h1, freq, time);
+  else if (curType === 'compat')  fortuneHTML = pk(texts,6)(h1, h2, compat);
+  else if (curType === 'mission') fortuneHTML = pk(texts,6)();
+  else if (curType === 'numer')   fortuneHTML = pk(texts,6)(numV, code);
+  document.getElementById('rc-fortune').innerHTML = fortuneHTML;
+
+  // Tags
+  const kws = pk(KEYWORDS[curType], 7);
+  const tagsEl = document.getElementById('rc-tags');
+  tagsEl.innerHTML = kws.map(k => `<div class="rc-tag">${k}</div>`).join('');
+
+  // Lucky
+  const lucky = pk(LUCKY, 8);
+  document.getElementById('l-color').textContent = lucky.color;
+  document.getElementById('l-word').textContent  = lucky.word;
+  document.getElementById('l-place').textContent = lucky.place;
+  document.getElementById('l-time').textContent  = lucky.time;
+}
+
+/* ====================================================
+   SHARE / COPY
+==================================================== */
+function shareX() {
+  const handle = document.getElementById('rc-handle').textContent;
+  const type   = document.getElementById('rc-type').textContent;
+  const luck   = document.getElementById('m-luck').textContent;
+  const kws    = [...document.querySelectorAll('.rc-tag')].map(t=>t.textContent).join(' ');
+  const txt = `【${type}】${handle}\n\n今日の運気指数 ${luck}\n\n${kws}\n\n▶ ura. で占う → https://ura.app\n#ura占い #デジタル電波占い`;
+  window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(txt)}`, '_blank');
+}
+
+function copyText() {
+  const handle  = document.getElementById('rc-handle').textContent;
+  const type    = document.getElementById('rc-type').textContent;
+  const fortune = document.getElementById('rc-fortune').innerText;
+  const kws     = [...document.querySelectorAll('.rc-tag')].map(t=>t.textContent).join(' ');
+  const txt = `【${type}】${handle}\n\n${fortune}\n\n${kws}\n\n▶ ura. で占う https://ura.app`;
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(txt).then(() => toast('コピーしました！✓'));
+  }
+}
+
+/* ====================================================
+   HELPERS
+==================================================== */
+function strSeed(s) {
+  return s.split('').reduce((a,c) => ((a<<5)-a) + c.charCodeAt(0)|0, 0) >>> 0;
+}
+function dateSeed() {
+  const d = new Date(); return `${d.getFullYear()}${d.getMonth()}${d.getDate()}`;
+}
+function pick(arr, off=0) {
+  const s = strSeed(
+    (document.getElementById('h1').value||'u') +
+    (document.getElementById('h2').value||'u') +
+    (document.getElementById('h3').value||'0') + dateSeed()
+  );
+  return arr[(s+off) % arr.length];
+}
+function pad2(n) { return String(n).padStart(2,'0'); }
+
+function toast(msg) {
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2600);
+}
+</script>
+</body>
+</html>
